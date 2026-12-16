@@ -1,0 +1,4 @@
+Model,v1 baseline (HSV+LBP+HOG),v2 improved features
+KNN,0.411 ± 0.028,0.575 ± 0.016
+Random Forest,0.615 ± 0.054,0.71 ± 0.035
+SVM,0.582 ± 0.028,0.681 ± 0.033
