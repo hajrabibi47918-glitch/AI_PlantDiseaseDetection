@@ -4,7 +4,7 @@ import streamlit as st
 import matplotlib.pyplot as plt
 from src.predictor import DiseasePredictor
 
-st.set_page_config(page_title="Plant Leaf Disease Detector", page_icon="🍎", layout="wide")
+st.set_page_config(page_title="Plant Leaf Disease Detector", page_icon="🌿", layout="wide")
 
 INFO = {
     "healthy": ("Healthy leaf",
@@ -46,7 +46,7 @@ def probability_chart(probs, best):
     return fig
 
 
-st.title("🍎 Plant Leaf Disease Detection")
+st.title("🌿 Plant Leaf Disease Detection")
 st.caption("Traditional machine learning: handcrafted color and texture features with SVM, Random Forest or KNN.")
 
 with st.sidebar:
