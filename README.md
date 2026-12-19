@@ -1,200 +1,159 @@
-# Apple Leaf Disease Detection Using Traditional Machine Learning
+# Plant Leaf Disease Detection Using Traditional Machine Learning
 
-Final project for **CIS-315 Introduction to Artificial Intelligence**.
+This project is a web application that identifies apple leaf conditions from uploaded images. It classifies leaves into three main categories: **Healthy, Apple Scab and Cedar Apple Rust**.
 
-**Group members:** [FILL: Name 1 (Roll No.)], [FILL: Name 2 (Roll No.)]
-**Semester:** [FILL]
+We use traditional supervised machine learning instead of deep learning. Colour and texture features are extracted from images and classified using Random Forest, SVM and KNN.
 
-A web application that takes a photo of an apple leaf and predicts whether it is **healthy**, has **apple scab**, or has **cedar apple rust**. The project uses **supervised machine learning without deep learning**: we extract colour and texture features from each image ourselves and train classical classifiers (Random Forest, SVM, KNN).
+## 1. Application Features
 
----
+- Upload apple leaf images (JPG/PNG).
+- Select three-class or four-class classification.
+- Choose Random Forest, SVM or KNN.
+- View predicted disease and class probabilities.
+- See Matplotlib probability charts.
+- Read disease symptoms and prevention information.
+- View model evaluation results and pipeline information.
 
-## Table of contents
+## 2. Dataset
 
-1. [Features of the application](#features-of-the-application)
-2. [Dataset](#dataset)
-3. [Method](#method)
-4. [Results](#results)
-5. [Project structure](#project-structure)
-6. [Setup and run](#setup-and-run)
-7. [Retraining the models](#retraining-the-models)
-8. [Limitations](#limitations)
-9. [Acknowledgements and references](#acknowledgements-and-references)
+**Source:** [Plant Pathology 2020 – FGVC7 (Kaggle)](https://www.kaggle.com/competitions/plant-pathology-2020-fgvc7)
 
----
+The dataset contains 1,821 labelled apple leaf images.
 
-## Features of the application
+| Class | Images |
+|---|---:|
+| Healthy | 516 |
+| Rust | 622 |
+| Scab | 592 |
+| Multiple Diseases | 91 |
+| **Total** | **1,821** |
 
-- Upload a JPG or PNG photo of an apple leaf.
-- Choose three classes (healthy, rust, scab) or four classes (adds "multiple diseases").
-- Choose the algorithm: Random Forest, SVM or KNN.
-- See the predicted disease, the model's confidence, and a Matplotlib chart of the probability for each class.
-- Read symptom and prevention notes for the predicted condition.
-- A warning is shown when the model's confidence is low.
-- Extra tabs show the evaluation results and explain the pipeline.
+The main experiment uses three classes. Multiple Diseases is included separately in the four-class experiment because of its smaller size.
 
-### Screenshots
+**Preprocessing:** Images are resized to 256 × 256, lightly blurred and converted into HSV, Lab and grayscale.
 
-*[FILL: add your screenshots to a `screenshots/` folder and uncomment these lines]*
+## 3. Methodology
 
-<!--
-![Input screen](screenshots/input.png)
-![Prediction result](screenshots/result.png)
-![Model performance tab](screenshots/performance.png)
--->
+We extracted 128 features from each image:
 
----
+| Feature Group | Features |
+|---|---:|
+| HSV Colour Histogram | 48 |
+| Colour Statistics | 12 |
+| Lesion Colour Ratios | 4 |
+| LBP Texture | 54 |
+| GLCM Texture | 10 |
+| **Total** | **128** |
 
-## Dataset
+HOG features were also tested but excluded because they reduced validation performance.
 
-**Plant Pathology 2020 - FGVC7** (Kaggle), released with: Thapa et al., "The Plant Pathology Challenge 2020 data set to classify foliar disease of apples", *Applications in Plant Sciences*, 2020.
+**Models Used:**
+- Random Forest
+- Support Vector Machine (SVM)
+- K-Nearest Neighbors (KNN)
 
-- 1,821 labelled photos of apple leaves taken in real orchards (varied lighting, angles and backgrounds).
-- Classes: healthy, rust, scab, multiple diseases.
-- **Main experiment:** three classes (healthy, rust, scab). The "multiple diseases" class has only 91 images, so it is tested separately as a four-class extension.
-- The dataset is **not included in this repository**. Download it from the Kaggle competition page "Plant Pathology 2020 - FGVC7" and follow the competition's terms.
+The dataset was divided into 70% training, 15% validation and 15% testing using stratified splitting. Models were evaluated over 10 runs using Accuracy, Precision, Recall and Macro F1-score.
 
-**Data cleaning.** All images were audited before training: [FILL: unreadable files], [FILL: exact-duplicate handling], [FILL: images removed after visual inspection and the reason, or "none"]. Removed image ids are listed in `report_figures/removed_images.csv`. Only exact duplicates were checked, not near-duplicates.
+## 4. Results
 
-**Split.** Stratified 70% train / 15% validation / 15% test.
-
----
-
-## Method
-
-**Problem type:** supervised multi-class classification (every training image has a known label).
-
-**Preprocessing:** resize to 256x256, 3x3 Gaussian blur, conversion to HSV, Lab and grayscale.
-
-**Features (128 per image):**
-
-| Feature group | Count | What it captures |
-| --- | --- | --- |
-| HSV colour histogram (16 bins x 3) | 48 | Distribution of colours |
-| Colour statistics (mean and std of HSV and Lab channels) | 12 | Overall colour level and variation |
-| Lesion-colour ratios | 4 | Fraction of green, yellow-orange, brown and very dark pixels |
-| Multi-scale uniform LBP | 54 | Surface texture and spot patterns |
-| GLCM texture properties | 10 | Contrast, homogeneity, energy and related measures |
-
-A coarse HOG (edge) feature group was tested and **excluded**, because it lowered the validation score of all three models.
-
-**Models:** Random Forest (main model), SVM (RBF kernel) and KNN, all trained on the same features.
-
-**Tuning:** Random Forest parameters (`class_weight`, `n_estimators`, `max_depth`, `min_samples_leaf`, `max_features`) were tuned one at a time over [FILL: 10] random splits on validation data, choosing the simplest value within one standard deviation of the best mean validation F1. Final parameters: [FILL: from `report_figures/final_params.json`]. SVM and KNN were tuned by 3-fold cross-validated grid search on the training data only.
-
-**Architecture:**
-
-```
-Leaf image -> Preprocessing -> Feature extraction (128 features) -> Scaler (SVM/KNN)
-           -> Model (Random Forest / SVM / KNN) -> Prediction + class probabilities -> Streamlit interface
-```
-
-The backend is object-oriented:
-
-| Class | File | Role |
-| --- | --- | --- |
-| `FeatureExtractor` | `src/feature_extractor.py` | Preprocessing and feature extraction |
-| `DatasetLoader` | `src/dataset.py` | Reads labels, builds stratified splits |
-| `ModelTrainer` | `src/trainer.py` | Tuning, repeated runs and metrics |
-| `DiseasePredictor` | `src/predictor.py` | Loads a saved model and predicts for one image |
-
----
-
-## Results
-
-Each experiment was repeated for [FILL: 10] runs. Every run uses a different random stratified 70/15/15 split, retrains the models and evaluates on that run's test set. Values are **mean +/- standard deviation**. Precision, Recall and F1 are macro-averaged.
-
-**Three classes (main experiment):**
+**Three-Class Classification**
 
 | Model | Accuracy | Precision | Recall | F1 |
-| --- | --- | --- | --- | --- |
-| Random Forest | [FILL] | [FILL] | [FILL] | [FILL] |
-| SVM | [FILL] | [FILL] | [FILL] | [FILL] |
-| KNN | [FILL] | [FILL] | [FILL] | [FILL] |
+|---|---:|---:|---:|---:|
+| Random Forest | 0.716 ± 0.021 | 0.716 ± 0.022 | 0.714 ± 0.021 | 0.714 ± 0.021 |
+| SVM | 0.688 ± 0.024 | 0.687 ± 0.025 | 0.688 ± 0.024 | 0.687 ± 0.025 |
+| KNN | 0.612 ± 0.027 | 0.621 ± 0.025 | 0.605 ± 0.028 | 0.606 ± 0.028 |
 
-**Four classes (extension):**
+**Four-Class Classification**
 
 | Model | Accuracy | Precision | Recall | F1 |
-| --- | --- | --- | --- | --- |
-| Random Forest | [FILL] | [FILL] | [FILL] | [FILL] |
-| SVM | [FILL] | [FILL] | [FILL] | [FILL] |
-| KNN | [FILL] | [FILL] | [FILL] | [FILL] |
+|---|---:|---:|---:|---:|
+| Random Forest | 0.689 ± 0.026 | 0.577 ± 0.102 | 0.547 ± 0.023 | 0.538 ± 0.028 |
+| SVM | 0.651 ± 0.020 | 0.562 ± 0.030 | 0.551 ± 0.028 | 0.554 ± 0.028 |
+| KNN | 0.588 ± 0.019 | 0.558 ± 0.085 | 0.481 ± 0.018 | 0.486 ± 0.020 |
 
-**Charts** (generated by the notebook, stored in `report_figures/`):
+**Key Findings:**
 
-![Model comparison, three classes](report_figures/comparison_3class.png)
-![Confusion matrix, final Random Forest](report_figures/cm_final_3class.png)
+Random Forest performed best in both experiments. Colour and texture features helped distinguish different leaf conditions. Performance decreased in the four-class experiment, mainly because the multiple_diseases class has fewer training images.
+
+**Evaluation Graphs:**
+
+![Three-class model comparison](report_figures/comparison_3class.png)
+
+![Random Forest confusion matrix](report_figures/cm_final_3class.png)
+
 ![Default vs tuned Random Forest](report_figures/versions_3class.png)
 
-Key findings: [FILL: 3 to 4 sentences in your own words, for example which model was best, how much feature engineering helped, and why the four-class macro-F1 is lower].
+## 5. Project Structure
 
----
-
-## Project structure
-
+```text
+AI_PlantDiseaseDetection/
+│
+├── app.py
+├── requirements.txt
+├── README.md
+│
+├── src/
+│   ├── feature_extractor.py
+│   ├── dataset.py
+│   ├── trainer.py
+│   └── predictor.py
+│
+├── models/
+├── notebooks/
+├── report_figures/
+└── screenshots/
 ```
-plant-disease-detection/
-|-- app.py                  # Streamlit web application
-|-- requirements.txt
-|-- README.md
-|-- src/
-|   |-- feature_extractor.py
-|   |-- dataset.py
-|   |-- trainer.py
-|   `-- predictor.py
-|-- models/                 # saved models (3class_*.pkl, 4class_*.pkl) and config files
-|-- notebooks/              # training and evaluation notebook (Kaggle)
-|-- report_figures/         # charts and result tables
-`-- screenshots/            # application screenshots
-```
 
----
+## 6. Installation and Setup
 
-## Setup and run
-
-Requires Python 3.10 to 3.12.
+**Requirements:** Python 3.10–3.12
 
 ```bash
-git clone https://github.com/[FILL: YOUR_USERNAME]/plant-disease-detection.git
-cd plant-disease-detection
+git clone https://github.com/hajrabibi47918-glitch/AI_PlantDiseaseDetection.git
+
+cd AI_PlantDiseaseDetection
 
 python -m venv venv
-# Windows:
+
 venv\Scripts\activate
-# macOS / Linux:
-source venv/bin/activate
 
 pip install -r requirements.txt
+
 streamlit run app.py
 ```
 
-The app opens at `http://localhost:8501`. The saved models were trained with scikit-learn 1.6.1, so keep that version (it is pinned in `requirements.txt`).
+The application opens at:
 
----
+`http://localhost:8501`
 
-## Retraining the models
+**Note:** The dataset must be downloaded separately from Kaggle. The saved models use scikit-learn 1.6.1.
 
-1. Create a Kaggle notebook and attach the "Plant Pathology 2020 - FGVC7" competition data.
-2. Upload or paste the files from `src/` and open `notebooks/[FILL: notebook file name].ipynb`.
-3. Run all cells. The notebook audits and cleans the data, extracts features, runs the experiments and saves the models and figures.
-4. Copy the generated `models/` and `report_figures/` folders into this project.
+## 7. Retraining Models
 
----
+1. Download the Plant Pathology 2020 dataset from Kaggle.
+2. Open the training notebook in Kaggle.
+3. Run the preprocessing, feature extraction and training cells.
+4. Save the trained models and evaluation graphs.
+5. Place the generated files in the project's `models/` and `report_figures/` folders.
 
-## Limitations
+## 8. Limitations
 
-- About 1,800 images and a single crop (apple).
-- Real field photos are harder for handcrafted features than clean laboratory images, so accuracy is moderate.
-- Model confidence is an estimate, not a guarantee. Always confirm a diagnosis with an expert before treating a crop.
-- The "multiple diseases" class is too small for reliable results.
-- Test sets overlap between runs, so the standard deviation shows sensitivity to the split rather than a formal confidence interval.
-- Tested on [FILL: number] leaf photos we took ourselves, with [FILL: result].
+- Currently supports apple leaf diseases only.
+- Performance depends on image quality and lighting.
+- The multiple_diseases class has limited images.
+- Predictions are not a replacement for expert diagnosis.
+- Test sets overlap across repeated runs, so standard deviation reflects variation between splits.
 
----
+We also tested the application on an apple rust leaf photo taken by us. The model predicted the class with **76.6% confidence**.
 
-## Acknowledgements and references
+## 9. Acknowledgements and References
 
-- Dataset: Thapa, R., Zhang, K., Snavely, N., Belongie, S., Khan, A. (2020). *The Plant Pathology Challenge 2020 data set to classify foliar disease of apples.* Applications in Plant Sciences.
-- Libraries: scikit-learn, scikit-image, OpenCV, NumPy, pandas, Matplotlib, Streamlit, joblib.
-- Symptom and prevention text checked against: [FILL: your source].
-- AI assistance: [FILL: describe how AI tools were used, as agreed with your instructor].
+1. Thapa, R. et al. (2020). *The Plant Pathology Challenge 2020 Data Set to Classify Foliar Disease of Apples.* Applications in Plant Sciences, 8(9).
+2. [University of Minnesota Extension – Apple Scab](https://extension.umn.edu/plant-diseases/apple-scab).
+3. [University of Minnesota Extension – Cedar-Apple Rust](https://extension.umn.edu/plant-diseases/cedar-apple-rust).
+4. Pedregosa, F. et al. (2011). *Scikit-learn: Machine Learning in Python.* Journal of Machine Learning Research, 12.
+
+**Libraries:** Scikit-learn, scikit-image, OpenCV, NumPy, pandas, Matplotlib, Streamlit and joblib.
+
+**AI Assistance:** AI tools were used for understanding concepts, troubleshooting errors and improving documentation. The group reviewed and tested the project components.
